@@ -1,6 +1,8 @@
 # Inhuman userbot
 
-[Русский](../README.md) · [MIT](../LICENSE) · [Module recipes](modules.md#english) · [Contributing](../CONTRIBUTING.md)
+<p align="center"><a href="../README.md">Русский</a> · <a href="en.md">English</a> · <a href="es.md">Español</a> · <a href="pt-br.md">Português (Brasil)</a> · <a href="de.md">Deutsch</a> · <a href="uk.md">Українська</a> · <a href="tr.md">Türkçe</a> · <a href="id.md">Bahasa Indonesia</a> · <a href="zh.md">简体中文</a> · <a href="ar.md">العربية</a></p>
+
+[MIT](../LICENSE) · [Module recipes](modules.md#english) · [Contributing](../CONTRIBUTING.md)
 
 A self-hosted Telegram assistant for your own account. Run commands in the conversation you are reading. The companion bot supplies interactive rich messages and optional Telegram Business actions. Only the owner can operate the controls. **People in the chat can still read your commands and public answers.**
 
@@ -16,7 +18,7 @@ Use a terminal on a dedicated Linux host with systemd, Python 3, sudo, curl and 
 ( set -eo pipefail; d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT; curl -fsSL https://codeload.github.com/inhmx/userbotinhuman/tar.gz/refs/heads/main | tar -xz -C "$d" --strip-components=1; sudo bash "$d/install.sh" )
 ```
 
-Choose **2** at the language prompt. This selects English setup prompts. Telegram menus and some diagnostics are in Russian. Enter credentials only on your own server. Repeat the command to update. With a local checkout, use `sudo bash install.sh en` to switch the installer language.
+Choose **2** or **en** at the language prompt. Updates reuse your selection. This selects English setup prompts. Telegram menus and some diagnostics are in Russian. Enter credentials only on your own server. Repeat the command to update. With a local checkout, use `sudo bash install.sh en` to switch the installer language.
 
 | Command | Result |
 |---|---|

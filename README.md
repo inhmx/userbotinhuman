@@ -1,8 +1,12 @@
 <p align="center"><img src="docs/cover.svg" alt="Inhuman — Telegram assistant" width="100%"></p>
 
+<p align="center"><a href="README.md">Русский</a> · <a href="docs/en.md">English</a> · <a href="docs/es.md">Español</a> · <a href="docs/pt-br.md">Português (Brasil)</a> · <a href="docs/de.md">Deutsch</a> · <a href="docs/uk.md">Українська</a> · <a href="docs/tr.md">Türkçe</a> · <a href="docs/id.md">Bahasa Indonesia</a> · <a href="docs/zh.md">简体中文</a> · <a href="docs/ar.md">العربية</a></p>
+
+<p align="center">Self-hosted Telegram assistant for AI conversations, tasks and custom modules.</p>
+
 <p align="center"><b>Персональный ассистент для Telegram</b><br>
 Задавай вопросы, собирай заметки и запускай свои команды прямо в переписке.</p>
-<p align="center"><a href="docs/en.md">English</a> · <a href="LICENSE">MIT</a> · <a href="#install">Установка</a> · <a href="Commands-RU.md">Команды</a> · <a href="docs/modules.md">Модули</a> · <a href="docs/guide.md">Руководство</a></p>
+<p align="center"><a href="LICENSE">MIT</a> · <a href="#install">Установка</a> · <a href="Commands-RU.md">Команды</a> · <a href="docs/modules.md">Модули</a> · <a href="docs/guide.md">Руководство</a></p>
 
 ## Попробуй на одном сообщении
 
@@ -28,7 +32,7 @@
 ( set -eo pipefail; d=$(mktemp -d); trap 'rm -rf -- "$d"' EXIT; curl -fsSL https://codeload.github.com/inhmx/userbotinhuman/tar.gz/refs/heads/main | tar -xz -C "$d" --strip-components=1; sudo bash "$d/install.sh" )
 ```
 
-При первом запуске выбери 1 для русского языка или 2 для английского. Выбор сохраняется для последующих обновлений. Панели Telegram остаются на русском.
+Выбери язык установки по номеру или коду, например `3` или `es`. При обновлении мастер запомнит твой выбор. Меню Telegram и часть диагностики остаются на русском.
 
 Команда скачивает текущую ветку main и запускает [установщик](install.sh) с правами root. Для проверки перед запуском скачай архив вручную, изучи [сборку](build.py) и [сценарий установки](footer), затем выполни `sudo bash install.sh` из распакованного каталога. Секреты вводятся в терминале. При повторном запуске установщик определяет владельца существующей службы и выбирает режим обновления.
 

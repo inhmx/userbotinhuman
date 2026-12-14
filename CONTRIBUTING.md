@@ -26,7 +26,7 @@ python -B check_project.py
 | hostops.py | System metrics and confirmed maintenance |
 | build.py, header, footer | Assembly, deployment, backup and rollback |
 
-Keep the runtime file list in build.py current. Update setup-en.json if you change installation messages. Use a disposable numeric ID for build tests. A generated installer is private. Never commit it.
+Keep the runtime file list in build.py current. Update every locale in setup.json when changing prompts. Append new languages to preserve menu numbers. Add a matching guide in docs and link it from each language selector. Run python check_project.py. Use a disposable numeric ID for build tests. A generated installer is private. Never commit it.
 
 ## Before opening a pull request
 
