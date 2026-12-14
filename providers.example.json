@@ -1,0 +1,12 @@
+[
+  {
+    "name": "Имя_сервиса",
+    "protocol": "openai-bearer",
+    "base_url": "https://example.invalid/v1",
+    "key": "",
+    "models": {
+      "MODEL_ID": ["chat", "vision", "temp"],
+      "IMAGE_ID": ["image", "edit"]
+    }
+  }
+]

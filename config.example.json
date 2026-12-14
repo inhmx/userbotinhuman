@@ -1,0 +1,11 @@
+{
+  "account.json": {"api_id": 0, "api_hash": "", "token": ""},
+  "owner_id": 0,
+  "timezone": "Europe/Moscow",
+  "provider_wizard": {
+    "name": "InhumanAI",
+    "base_url": "",
+    "key": "",
+    "models": {}
+  }
+}

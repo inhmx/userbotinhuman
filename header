@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+set +x
+umask 077
+if [[ ${1:-} != test || $EUID == 0 ]]; then export PATH=/usr/sbin:/usr/bin:/sbin:/bin; fi
+self=$(realpath "$0")
+src=$(dirname "$self")
+app=/opt/dmgtg
+data=/var/lib/dmgtg
+unit=/etc/systemd/system/dmgtg.service
+mode=${1:-install}
+die(){ echo "$*" >&2; exit 1; }
+extract(){

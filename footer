@@ -1,0 +1,252 @@
+}
+if [[ $mode == extract ]]; then
+  mkdir ./dmgtg-source
+  cd ./dmgtg-source
+  extract
+  echo 'Исходники в dmgtg-source'
+  exit
+fi
+if [[ $mode == test ]]; then
+  scratch=$(mktemp -d)
+  trap 'rm -rf -- "$scratch"' EXIT
+  cd "$scratch"
+  extract
+  python3 -m venv env
+  env/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+  env/bin/python -m pip check
+  env/bin/python -B test_local.py
+  env/bin/python -B test_flows.py
+  exit
+fi
+[[ $EUID == 0 ]] || die 'Запусти от root'
+[[ -d /run/systemd/system && -e /etc/debian_version ]] || die 'Нужна Debian/Ubuntu с systemd'
+exec 9>/run/dmgtg-install.lock
+flock -n 9 || die 'Установка уже идёт'
+cd /
+runapp(){
+  (cd "$data"; runuser -u dmgtg -- "$1/env/bin/python" -B "$1/assistant.py" "$2")
+}
+sync_banner(){
+  local target=$1 banner=/root/banner.jpg
+  if [[ ! -f $banner ]]; then banner=$src/banner.jpg; fi
+  if [[ ! -f $banner ]]; then
+    [[ -s "$data/banner.jpg" ]] || echo 'Нет /root/banner.jpg. Панели доступны без обложки.'
+    return 0
+  fi
+  [[ $(stat -Lc %s "$banner") -lt 15728640 ]] || die 'Баннер больше 15 МиБ'
+  install -m640 -g dmgtg "$banner" "$target/banner-original.jpg"
+  (cd "$target"; runuser -u dmgtg -- env/bin/python -B -c 'from assistant import *; p=Path("/var/lib/dmgtg/banner.jpg"); tmp=p.with_suffix(".tmp"); tmp.write_bytes(picture(Path("banner-original.jpg").read_bytes(),size=1280)); tmp.replace(p)')
+}
+start_service(){
+  systemctl daemon-reload
+  systemctl enable dmgtg.service
+  systemctl restart dmgtg.service
+  if [[ -f "$app/current/richui.py" ]]; then
+    local pid
+    for ((i=0;i<85;i++)); do
+      sleep 1
+      pid=$(systemctl show dmgtg -p MainPID --value)
+      if [[ $pid =~ ^[1-9][0-9]*$ ]] && runuser -u dmgtg -- /usr/bin/python3 -I -c 'import json,sys,time; d=json.load(open(sys.argv[1]));sys.exit(not (d["pid"]==int(sys.argv[2]) and d["ts"]>=int(sys.argv[3])))' "$data/ready.json" "$pid" "$started" 2>/dev/null; then
+        echo 'Служба запущена. Напиши .menu в Избранном → Настройки → Система → Проверить кнопки.'
+        return 0
+      fi
+    done
+    die 'За 85 секунд Telegram не подтвердил готовность. Проверь /setinline в @BotFather и bash inhuman-8.4.sh doctor.'
+  else
+    sleep 6
+    systemctl is-active --quiet dmgtg.service || die 'Служба не запустилась'
+  fi
+}
+switch_release(){
+  local target=$1
+  ln -s "$target" "$app/next-$$"
+  mv -Tf "$app/next-$$" "$app/current"
+  install -m644 "$target/dmgtg.service" "$unit"
+}
+recover(){
+  local rc=$?
+  trap - EXIT
+  if (( rc!=0 )); then
+    if [[ -n ${old:-} ]]; then
+      echo 'Обновление прервано. Возвращаю предыдущий код, данные сохраняются.' >&2
+      switch_release "$old"
+      systemctl daemon-reload
+      systemctl restart dmgtg
+    elif [[ -n ${new_started:-} ]]; then
+      systemctl disable --now dmgtg.service || true
+    fi
+  fi
+  exit "$rc"
+}
+started=$(date +%s)
+if [[ $mode != install && $mode != update && $mode != fresh-token && $mode != manual ]]; then
+  [[ -f $app/managed && -L $app/current ]] || die 'Сначала установи приложение'
+  case $mode in
+    doctor)
+      pid=$(systemctl show dmgtg -p MainPID --value)
+      echo "Резервная версия: $(if [[ -f $app/previous/dmgtg.service ]]; then echo есть; else echo нет; fi)"
+      if [[ -f "$app/current/doctor.py" ]]; then
+        cd "$data"
+        runuser -u dmgtg -- "$app/current/env/bin/python" -B "$app/current/doctor.py" "$pid"
+      else
+        work=$(mktemp -d)
+        trap 'rm -rf -- "$work"' EXIT
+        cd "$work"
+        extract
+        chmod 755 "$work"
+        chmod 644 doctor.py
+        cd "$data"
+        runuser -u dmgtg -- "$app/current/env/bin/python" -B "$work/doctor.py" "$pid"
+      fi
+      exit;;
+    check)
+      runuser -u dmgtg -- "$app/current/env/bin/python" -B "$app/current/test_local.py"
+      runuser -u dmgtg -- "$app/current/env/bin/python" -B "$app/current/test_flows.py"
+      systemctl is-active dmgtg
+      exit;;
+    status|stop|start|restart) systemctl "$mode" dmgtg.service; exit;;
+    banner)
+      [[ -f /root/banner.jpg || -f "$src/banner.jpg" ]] || die 'Загрузи /root/banner.jpg'
+      sync_banner "$app/current"
+      echo 'Открой .menu для проверки баннера.'
+      exit;;
+    import)
+      [[ -s /root/dmg-providers.json && ! -L /root/dmg-providers.json ]] || die 'Нужен /root/dmg-providers.json'
+      chmod 600 /root/dmg-providers.json
+      systemctl stop dmgtg
+      trap 'systemctl start dmgtg' EXIT
+      runapp "$app/current" import </root/dmg-providers.json
+      exit;;
+    kaminet|kaminet-key)
+      [[ -f "$app/current/kaminet.py" ]] || die 'Сначала обнови Inhuman.'
+      systemctl stop dmgtg
+      trap 'systemctl start dmgtg' EXIT
+      cd "$data"
+      runuser -u dmgtg -- "$app/current/env/bin/python" -B "$app/current/assistant.py" "$mode" "${2:-}"
+      exit;;
+    provider|background|login|token)
+      systemctl stop dmgtg
+      trap 'systemctl start dmgtg' EXIT
+      runapp "$app/current" "$mode"
+      exit;;
+    backup) runapp "$app/current" backup; exit;;
+    rollback)
+      [[ -L $app/previous && -f $app/previous/dmgtg.service ]] || die 'Нет предыдущего релиза'
+      old=$(readlink -f "$app/current")
+      trap recover EXIT
+      systemctl stop dmgtg
+      switch_release "$(readlink -f "$app/previous")"
+      start_service
+      trap - EXIT
+      exit;;
+    *) die 'Режимы: install update extract test doctor check provider kaminet kaminet-key import banner background login token fresh-token manual backup rollback status start stop restart';;
+  esac
+fi
+chmod 600 -- "$self"
+head -n 4 /etc/os-release
+if [[ -L $app/current && $mode != manual && $mode != fresh-token ]]; then
+  mode=update
+fi
+if [[ $mode == update ]]; then
+  [[ -f $app/managed && -L $app/current ]] || die 'Не найдена установка Inhuman или DMG.'
+  [[ -s $data/account.json && -s $data/owner.session ]] || die 'Нет сохранённой конфигурации или сессии. Обновление остановлено до изменения службы.'
+  exec </dev/null
+else
+  [[ -t 0 ]] || die 'Для первого входа нужен терминал.'
+  if [[ $mode != manual && ! -f /root/dmg.sh && ! -s $data/account.json ]]; then
+    die 'Первый вход: положи персональный dmg.sh версии 3 в /root или запусти bash inhuman-8.4.sh manual.'
+  fi
+fi
+free -h
+df -h /var /opt
+[[ $(df -Pk /var | awk 'END{print $4}') -gt 1048576 ]] || die 'Нужно не менее 1 ГиБ свободного места'
+[[ $(awk '/MemTotal/{print $2}' /proc/meminfo) -gt 700000 ]] || die 'Мало ОЗУ, рекомендуется 2 ГиБ'
+if [[ ! -f $app/managed ]]; then
+  [[ ! -e $app && ! -L $app && ! -e $data && ! -L $data && ! -e $unit && ! -L $unit ]] || die 'Обнаружена чужая установка dmgtg'
+  if id dmgtg &>/dev/null || getent group dmgtg >/dev/null || systemctl cat dmgtg.service &>/dev/null; then die 'Имя dmgtg занято'; fi
+fi
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a PIP_NO_INPUT=1
+if [[ $mode != update ]] || ! command -v ffmpeg >/dev/null || [[ ! -e /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf ]] || ! python3 -c 'import venv,ensurepip' 2>/dev/null; then
+  apt-get update
+  apt-get -o Dpkg::Options::=--force-confold install -y --no-install-recommends python3 python3-venv ffmpeg ca-certificates fonts-dejavu-core tzdata
+fi
+python3 -c 'import sys;sys.exit(not (3,11)<=sys.version_info[:2]<=(3,14))' || die 'Нужен Python 3.11–3.14. Рекомендуется Ubuntu 24.04 или Debian 12/13'
+if [[ ! -f $app/managed ]]; then
+  useradd --system --user-group --home-dir "$data" --no-create-home --shell /usr/sbin/nologin dmgtg
+  install -d -m755 "$app"
+  touch "$app/managed"
+fi
+install -d -m700 -o dmgtg -g dmgtg "$data"
+release=$(mktemp -d "$app/release-XXXXXXXX")
+cd "$release"
+umask 022
+chmod 755 .
+extract
+python3 -m venv env
+env/bin/python -m pip install --disable-pip-version-check -r requirements.txt
+env/bin/python -m pip check
+env/bin/python -m pip freeze > installed.txt
+runuser -u dmgtg -- env/bin/python -B -c 'import telethon, pypdf, aiohttp, PIL, reportlab'
+runuser -u dmgtg -- env/bin/python -B test_local.py
+runuser -u dmgtg -- env/bin/python -B test_flows.py
+# Клиент доступен лишь после автономной пробы с одноразовым локальным портом.
+if [[ -f $app/current/codex-ready && -x $app/current/codex ]]; then
+  cp -- "$app/current/codex" ./codex
+elif [[ -x /usr/local/bin/codex ]]; then
+  ln -s /usr/local/bin/codex codex
+elif [[ -x /usr/bin/codex ]]; then
+  ln -s /usr/bin/codex codex
+else
+  timeout 110 env/bin/python -I -B install_cli.py || true
+fi
+if [[ -x ./codex ]] && timeout 25 runuser -u dmgtg -- env/bin/python -B bridge.py "$release/codex"; then
+  touch codex-ready
+  echo 'Прокси Codex прошёл автономную проверку.'
+else
+  echo 'Codex недоступен. Запросы пойдут напрямую. Состояние доступно в .codex.'
+fi
+umask 077
+old=
+if [[ -L $app/current ]]; then
+  old=$(readlink -f "$app/current")
+  trap recover EXIT
+  systemctl stop dmgtg
+  install -d -m700 /var/backups/dmgtg
+  tar -C "$data" -czf "/var/backups/dmgtg/$(basename "$release").tgz" .
+  gzip -t "/var/backups/dmgtg/$(basename "$release").tgz"
+fi
+sync_banner "$release"
+if [[ $mode == manual ]]; then
+  runapp "$release" manual
+elif [[ $mode == update ]]; then
+  runapp "$release" validate
+else
+  (
+    trap 'rm -f -- "$release/personal.bin"' EXIT
+    if [[ -s /root/dmg.sh && ! -s $data/account.json ]]; then
+      [[ ! -L /root/dmg.sh && ! "$self" -ef /root/dmg.sh ]] || die 'Положи версию 3 в /root/dmg.sh и запусти версию 8 под именем inhuman-8.4.sh.'
+      chmod 600 /root/dmg.sh
+      awk '/^__SEALED_DATA__$/ {next} /^DMG_CONFIG$/ {exit} flag {print} /<<.DMG_CONFIG.$/ {flag=1}' /root/dmg.sh >"$release/personal.bin"
+      [[ -s $release/personal.bin ]] || die 'Нужен исходный персональный dmg.sh версии 3.'
+    else
+      touch "$release/personal.bin"
+    fi
+    chown root:dmgtg "$release/personal.bin"
+    chmod 640 "$release/personal.bin"
+    if [[ $mode == fresh-token ]]; then
+      runapp "$release" fresh-token
+    else
+      runapp "$release" login
+    fi
+  )
+fi
+trap recover EXIT
+switch_release "$release"
+new_started=yes
+started=$(date +%s)
+start_service
+if [[ -n $old ]]; then
+  ln -s "$old" "$app/prev-$$"
+  mv -Tf "$app/prev-$$" "$app/previous"
+fi
+trap - EXIT

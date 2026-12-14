@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; connect-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inhuman · Подключение сервиса</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.5 system-ui,sans-serif;background:#10161d;color:#eef3f6;margin:0;padding:6vh 5vw}main{max-width:510px;margin:auto}h1{font-size:26px;letter-spacing:-.7px}b{color:#92e7cd}p{color:#b4c5d3}small{color:#bacbd6;overflow-wrap:anywhere}input,textarea,button{display:block;width:100%;margin:12px 0;padding:14px;border:1px solid #425567;border-radius:12px;background:#1a2530;color:inherit;font:inherit}textarea{font:13px monospace;resize:vertical}button{border:0;background:#98e9d3;color:#0d2326;cursor:pointer;font-weight:650}button:disabled{opacity:.55}[hidden]{display:none}
+</style></head>
+<body><main><b>🏴‍☠️ Inhuman userbot</b>
+<h1>Подключить {{NAME}}</h1>
+<p>Проверь адрес получателя</p><small>{{URL}}</small>
+<p>Эта страница работает локально. Вставь ключ, затем передай полученный код своему боту в личном чате в течение 10 минут.</p>
+<label for="secret">API-ключ</label><input id="secret" type="password" maxlength="512" autocomplete="off" spellcheck="false">
+<button id="make">Зашифровать</button>
+<p id="status" role="status"></p><section hidden id="result"><textarea aria-label="Зашифрованный код" id="out" readonly rows="6"></textarea><button id="copy">Скопировать код</button></section>
+<script>
+const $=id=>document.getElementById(id);
+function b64(bytes){return btoa(String.fromCharCode(...new Uint8Array(bytes)))}
+async function seal(value){
+ const rsa=await crypto.subtle.importKey("spki",Uint8Array.from(atob("{{PUBLIC}}"),c=>c.charCodeAt(0)),{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]);
+ const raw=crypto.getRandomValues(new Uint8Array(32)), iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+ const boxed=await crypto.subtle.encrypt({name:"RSA-OAEP"},rsa,raw);
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(value));
+ return ["IH1","{{ID}}",b64(boxed),b64(iv),b64(cipher)].join(".");
+}
+$("make").onclick=async()=>{
+ const v=$("secret").value.trim();
+ if(!/^[!-~]{6,512}$/.test(v)){$("status").textContent="Проверь формат ключа.";return}
+ try{
+ $("out").value=await seal(v);$("secret").value="";$("make").disabled=true;
+ $("result").hidden=false;$("status").textContent="Готово. Отправь только код, начинающийся с IH1.";
+ }catch{$("status").textContent="Открой скачанный файл в современном браузере с поддержкой Web Crypto."}
+};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText($("out").value);$("status").textContent="Код скопирован."}catch{$("out").select();$("status").textContent="Скопируй выделенный код вручную."}};
+</script></main></body></html>

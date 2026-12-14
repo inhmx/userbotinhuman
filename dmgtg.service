@@ -1,0 +1,32 @@
+[Unit]
+Description=Inhuman userbot
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+[Service]
+Type=simple
+User=dmgtg
+Group=dmgtg
+WorkingDirectory=/var/lib/dmgtg
+ExecStart=/opt/dmgtg/current/env/bin/python -B -u /opt/dmgtg/current/assistant.py run
+Restart=always
+RestartSec=15
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/dmgtg
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+MemoryMax=900M
+TasksMax=64
+LimitCORE=0
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=15
+[Install]
+WantedBy=multi-user.target
